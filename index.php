@@ -1,3 +1,61 @@
+<?php
+  require_once 'functions.php';
+
+  $featuredCourses = [
+    [
+      "title" => "Web Development Basics",
+      "description" => "Learn HTML, CSS and how to build your first responsive website.",
+      "image" => "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=600&q=80",
+      "alt" => "Code displayed on a laptop screen",
+      "link" => "https://developer.mozilla.org/en-US/docs/Learn",
+      "category" => [
+        "Level" => "Beginner",
+        "Length" => "8 weeks",
+        "Format" => "Self-paced"
+      ]
+    ],
+    [
+      "title" => "Applied Mathematics",
+      "description" => "Practice algebra, statistics and problem solving with worked examples.",
+      "image" => "https://images.unsplash.com/photo-1509228468518-180dd4864904?w=600&q=80",
+      "alt" => "Mathematics equations written on a page",
+      "link" => "https://www.khanacademy.org/math",
+      "category" => [
+        "Level" => "Intermediate",
+        "Length" => "10 weeks",
+        "Format" => "Weekly quizzes"
+      ]
+    ],
+    [
+      "title" => "Academic Writing",
+      "description" => "Improve your essays, referencing and research skills.",
+      "image" => "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=600&q=80",
+      "alt" => "Student writing notes at a desk",
+      "link" => "https://owl.purdue.edu/owl/purdue_owl.html",
+      "category" => [
+        "Level" => "Beginner",
+        "Length" => "6 weeks",
+        "Format" => "Templates included"
+      ]
+    ],
+    [
+      "title" => "Introduction to Science",
+      "description" => "Explore the basics of physics, chemistry and biology.",
+      "image" => "https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&q=80",
+      "alt" => "Science laboratory equipment on a table",
+      "link" => "https://www.khanacademy.org/science",
+      "category" => [
+        "Level" => "Beginner",
+        "Length" => "12 weeks",
+        "Format" => "Lab guides"
+      ]
+    ]
+  ];
+
+  $beginnerCourses = getCoursesByLevel($featuredCourses, "Beginner");
+  $courseSummaries = getCourseSummaries($featuredCourses);
+  $totalWeeks = getTotalWeeks($featuredCourses);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -44,54 +102,49 @@
       <section id="courses">
         <h2>Featured Courses</h2>
         <div class="card-grid">
+          <?php foreach ($featuredCourses as $course): ?>
           <article class="card">
-            <img src="https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=600&q=80" alt="Code displayed on a laptop screen">
-            <h3>Web Development Basics</h3>
-            <p>Learn HTML, CSS and how to build your first responsive website.</p>
+            <img src="<?= $course["image"] ?>" alt="<?= $course["alt"] ?>">
+            <h3><?= $course["title"] ?></h3>
+            <p><?= $course["description"] ?></p>
             <ul>
-              <li>8 modules</li>
-              <li>Beginner level</li>
-              <li>Self-paced</li>
+              <li><?= formatDuration((int) $course["category"]["Length"]) ?></li>
+              <li><?= $course["category"]["Level"] ?> level</li>
+              <li><?= $course["category"]["Format"] ?></li>
             </ul>
-            <a href="https://developer.mozilla.org/en-US/docs/Learn" target="_blank" rel="noopener">View course</a>
+            <a href="<?= $course["link"] ?>" target="_blank" rel="noopener">View course</a>
           </article>
-
-          <article class="card">
-            <img src="https://images.unsplash.com/photo-1509228468518-180dd4864904?w=600&q=80" alt="Mathematics equations written on a page">
-            <h3>Applied Mathematics</h3>
-            <p>Practice algebra, statistics and problem solving with worked examples.</p>
-            <ul>
-              <li>10 modules</li>
-              <li>Intermediate level</li>
-              <li>Weekly quizzes</li>
-            </ul>
-            <a href="https://www.khanacademy.org/math" target="_blank" rel="noopener">View course</a>
-          </article>
-
-          <article class="card">
-            <img src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=600&q=80" alt="Student writing notes at a desk">
-            <h3>Academic Writing</h3>
-            <p>Improve your essays, referencing and research skills.</p>
-            <ul>
-              <li>6 modules</li>
-              <li>All levels</li>
-              <li>Templates included</li>
-            </ul>
-            <a href="https://owl.purdue.edu/owl/purdue_owl.html" target="_blank" rel="noopener">View course</a>
-          </article>
-
-          <article class="card">
-            <img src="https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&q=80" alt="Science laboratory equipment on a table">
-            <h3>Introduction to Science</h3>
-            <p>Explore the basics of physics, chemistry and biology.</p>
-            <ul>
-              <li>12 modules</li>
-              <li>Beginner level</li>
-              <li>Lab guides</li>
-            </ul>
-            <a href="https://www.khanacademy.org/science" target="_blank" rel="noopener">View course</a>
-          </article>
+          <?php endforeach; ?>
         </div>
+      </section>
+
+      <section id="beginner-courses">
+        <h2>Beginner Courses</h2>
+        <div class="card-grid">
+          <?php foreach ($beginnerCourses as $course): ?>
+          <article class="card">
+            <img src="<?= $course["image"] ?>" alt="<?= $course["alt"] ?>">
+            <h3><?= $course["title"] ?></h3>
+            <p><?= $course["description"] ?></p>
+            <ul>
+              <li><?= formatDuration((int) $course["category"]["Length"]) ?></li>
+              <li><?= $course["category"]["Level"] ?> level</li>
+              <li><?= $course["category"]["Format"] ?></li>
+            </ul>
+            <a href="<?= $course["link"] ?>" target="_blank" rel="noopener">View course</a>
+          </article>
+          <?php endforeach; ?>
+        </div>
+      </section>
+
+      <section id="course-summary">
+        <h2>Course at a Glance</h2>
+        <ul>
+          <?php foreach ($courseSummaries as $summary): ?>
+          <li><?= $summary ?></li>
+          <?php endforeach; ?>
+        </ul>
+        <p>Total study time: <?= formatDuration($totalWeeks) ?></p>
       </section>
 
       <section id="materials">
