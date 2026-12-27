@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/connect.php';
-require __DIR__ . '/session.php';
+require __DIR__ . '/auth_check.php';
 
 // Read query-string values safely (ignore arrays like ?q[]=x).
 $search = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
@@ -12,7 +12,6 @@ $where = [];
 $params = [];
 
 if ($search !== '') {
-    // Escape LIKE wildcards so "%" and "_" are searched literally.
     $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
     $where[] = 'l.title LIKE :search';
     $params['search'] = '%' . $escaped . '%';
@@ -60,170 +59,134 @@ $resourceTypes = $pdo->query(
 
 $flash = getFlash();
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
     <title>Learning Resources</title>
 </head>
-
 <body>
+    <header class="site-header">
+        <div class="brand">
+            <p><strong>Learning Resources</strong></p>
+        </div>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="index.php">Home</a></li>
+                <li><a href="index.php">Resources</a></li>
+                <li><a href="add.php">Add resource</a></li>
+
+                <?php if (isLoggedIn()): ?>
+                    <li><a href="logout.php">Logout</a></li>
+                <?php else: ?>
+                    <li><a href="login.php">Login</a></li>
+                    <li><a href="register.php">Register</a></li>
+                <?php endif; ?>
+            </ul>
+        </nav>
+    </header>
+
     <main class="page-layout list-page">
         <div>
+            <h1>Learning Resources</h1>
 
-    <h1>Learning Resources</h1>
+            <?php if (isLoggedIn()): ?>
+                <p>Logged in as <strong><?= e($_SESSION['username']) ?></strong></p>
+            <?php endif; ?>
 
-    <!-- Login / Logout state -->
-    <p>
-        <?php if (isLoggedIn()): ?>
-            Logged in as <strong><?= e($_SESSION['username']) ?></strong>
-            |
-            <a href="profile.php">Profile</a>
-            |
-            <a href="logout.php">Logout</a>
-        <?php else: ?>
-            <a href="login.php">Login</a>
-        <?php endif; ?>
-    </p>
-
-    <?php if ($flash !== null): ?>
-        <p style="color: <?= $flash['type'] === 'error' ? 'red' : 'green' ?>;">
-            <?= e($flash['message']) ?>
-        </p>
-    <?php endif; ?>
-
-    <!-- Add Resource Button -->
-    <p>
-        <a href="add.php">
-            + Add New Resource
-        </a>
-    </p>
-
-    <form class="search-form" method="get" action="index.php">
-        <input type="search" name="q" placeholder="Search resources"
-               value="<?= e($search) ?>">
-
-        <select name="filter">
-            <option value="">All resource types</option>
-            <?php foreach ($resourceTypes as $type): ?>
-                <option value="<?= (int) $type['resource_type_id'] ?>"
-                    <?= (string) $filter === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
-                    <?= e($type['type_name']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-
-        <button type="submit">Search</button>
-        <a href="index.php">Reset</a>
-    </form>
-
-    <p><?= $totalRecords ?> resource<?= $totalRecords === 1 ? '' : 's' ?> found</p>
-
-    <hr>
-
-    <!-- Check whether resources exist -->
-    <?php if (!$rows): ?>
-
-        <p>No records found.</p>
-
-    <?php else: ?>
-
-        <!-- Display all resources -->
-        <?php foreach ($rows as $row): ?>
-
-            <article>
-                <?php if (!empty($row['image'])): ?>
-                    <img src="uploads/<?= rawurlencode($row['image']) ?>"
-                         alt="" width="200">
-                <?php endif; ?>
-
-                <h3>
-                    <?= e($row['title']) ?>
-                </h3>
-
-                <p>
-                    <strong>Type:</strong>
-                    <?= e($row['type_name'] ?? 'Unknown') ?>
-                    |
-                    <strong>Course:</strong>
-                    <?= e($row['course_title'] ?? 'None') ?>
+            <?php if ($flash !== null): ?>
+                <p style="color: <?= $flash['type'] === 'error' ? 'red' : 'green' ?>;">
+                    <?= e($flash['message']) ?>
                 </p>
+            <?php endif; ?>
 
-                <p>
-                    <?= nl2br(e($row['description'] ?? '')) ?>
-                </p>
+            <p><a href="add.php">+ Add New Resource</a></p>
 
-                <!-- Display resource URL (http/https only) -->
-                <?php
-                $scheme = strtolower((string) parse_url($row['resource_url'] ?? '', PHP_URL_SCHEME));
-                ?>
-                <?php if (!empty($row['resource_url']) && in_array($scheme, ['http', 'https'], true)): ?>
+            <form class="search-form" method="get" action="index.php">
+                <input type="search" name="q" placeholder="Search resources"
+                       value="<?= e($search) ?>">
 
-                    <p>
-                        <strong>Resource URL:</strong>
+                <select name="filter">
+                    <option value="">All resource types</option>
+                    <?php foreach ($resourceTypes as $type): ?>
+                        <option value="<?= (int) $type['resource_type_id'] ?>"
+                            <?= (string) $filter === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
+                            <?= e($type['type_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
 
-                        <a
-                            href="<?= e($row['resource_url']) ?>"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Open Resource
-                        </a>
-                    </p>
+                <button type="submit">Search</button>
+                <a href="index.php">Reset</a>
+            </form>
 
-                <?php endif; ?>
+            <p><?= $totalRecords ?> resource<?= $totalRecords === 1 ? '' : 's' ?> found</p>
+            <hr>
 
-                <p>
-                    <strong>Created:</strong>
-                    <?= e($row['created_at'] ?? '') ?>
-                </p>
+            <?php if (!$rows): ?>
+                <p>No records found.</p>
+            <?php else: ?>
+                <?php foreach ($rows as $row): ?>
+                    <article>
+                        <?php if (!empty($row['image'])): ?>
+                            <img src="uploads/<?= rawurlencode($row['image']) ?>" alt="" width="200">
+                        <?php endif; ?>
 
-                <!-- Edit and Delete links (only when logged in) -->
-                <p>
-                    <?php if (isLoggedIn()): ?>
-                        <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">
-                            Edit
-                        </a>
-                        |
-                        <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">
-                            Delete
-                        </a>
-                    <?php else: ?>
-                        <a href="login.php">Login to edit or delete</a>
-                    <?php endif; ?>
-                </p>
+                        <h3><?= e($row['title']) ?></h3>
 
-            </article>
+                        <p>
+                            <strong>Type:</strong> <?= e($row['type_name'] ?? 'Unknown') ?>
+                            | <strong>Course:</strong> <?= e($row['course_title'] ?? 'None') ?>
+                        </p>
 
-        <?php endforeach; ?>
+                        <p><?= nl2br(e($row['description'] ?? '')) ?></p>
 
-    <?php endif; ?>
+                        <?php $scheme = strtolower((string) parse_url($row['resource_url'] ?? '', PHP_URL_SCHEME)); ?>
+                        <?php if (!empty($row['resource_url']) && in_array($scheme, ['http', 'https'], true)): ?>
+                            <p>
+                                <strong>Resource URL:</strong>
+                                <a href="<?= e($row['resource_url']) ?>" target="_blank" rel="noopener noreferrer">
+                                    Open Resource
+                                </a>
+                            </p>
+                        <?php endif; ?>
 
-    <?php if ($totalPages > 1): ?>
-        <nav class="pagination">
-            <?php
-            for ($i = 1; $i <= $totalPages; $i++) {
-                $linkParams = ['page' => $i];
-                if ($search !== '') {
-                    $linkParams['q'] = $search;
-                }
-                if ($filter !== '') {
-                    $linkParams['filter'] = $filter;
-                }
-                $url = 'index.php?' . http_build_query($linkParams);
-                $current = $i === $page ? ' aria-current="page" class="active"' : '';
-                echo '<a href="' . e($url) . '"' . $current . '>' . $i . '</a>';
-            }
-            ?>
-        </nav>
-    <?php endif; ?>
+                        <p><strong>Created:</strong> <?= e($row['created_at'] ?? '') ?></p>
 
+                        <p>
+                            <?php if (isLoggedIn()): ?>
+                                <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">Edit</a>
+                                |
+                                <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">Delete</a>
+                            <?php else: ?>
+                                <a href="login.php">Login to edit or delete</a>
+                            <?php endif; ?>
+                        </p>
+                    </article>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if ($totalPages > 1): ?>
+                <nav class="pagination">
+                    <?php
+                    for ($i = 1; $i <= $totalPages; $i++) {
+                        $linkParams = ['page' => $i];
+                        if ($search !== '') {
+                            $linkParams['q'] = $search;
+                        }
+                        if ($filter !== '') {
+                            $linkParams['filter'] = $filter;
+                        }
+                        $url = 'index.php?' . http_build_query($linkParams);
+                        $current = $i === $page ? ' aria-current="page" class="active"' : '';
+                        echo '<a href="' . e($url) . '"' . $current . '>' . $i . '</a>';
+                    }
+                    ?>
+                </nav>
+            <?php endif; ?>
         </div>
     </main>
 </body>
-
 </html>

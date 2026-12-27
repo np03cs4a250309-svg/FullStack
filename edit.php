@@ -1,21 +1,17 @@
 <?php
 require __DIR__ . '/connect.php';
-require __DIR__ . '/session.php';
-
+require __DIR__ . '/auth_check.php';
 requireLogin();
 
 $errors = [];
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-
 if (!$id || $id < 1) {
     http_response_code(400);
     exit('Invalid resource ID.');
 }
 
-$stmt = $pdo->prepare(
-    'SELECT * FROM LearningResources WHERE resource_id = :id'
-);
+$stmt = $pdo->prepare('SELECT * FROM LearningResources WHERE resource_id = :id');
 $stmt->execute(['id' => $id]);
 $resource = $stmt->fetch();
 
@@ -30,23 +26,16 @@ $resource_url = $resource['resource_url'] ?? '';
 $course_id = $resource['course_id'] ?? '';
 $resource_type_id = $resource['resource_type_id'];
 
-$courses = $pdo->query(
-    'SELECT course_id, title FROM Courses ORDER BY title'
-)->fetchAll();
-
+$courses = $pdo->query('SELECT course_id, title FROM Courses ORDER BY title')->fetchAll();
 $resourceTypes = $pdo->query(
-    'SELECT resource_type_id, type_name
-     FROM ResourceTypes ORDER BY type_name'
+    'SELECT resource_type_id, type_name FROM ResourceTypes ORDER BY type_name'
 )->fetchAll();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-
         $errors[] = 'The upload is too large for the server (try an image under 2 MB).';
-
     } else {
-
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $resource_url = trim($_POST['resource_url'] ?? '');
@@ -62,14 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($resource_url !== '') {
-            if (
-                mb_strlen($resource_url) > 500 ||
-                !filter_var($resource_url, FILTER_VALIDATE_URL)
-            ) {
+            if (mb_strlen($resource_url) > 500 || !filter_var($resource_url, FILTER_VALIDATE_URL)) {
                 $errors[] = 'Please enter a valid URL (maximum 500 characters).';
             } else {
                 $scheme = strtolower((string) parse_url($resource_url, PHP_URL_SCHEME));
-
                 if (!in_array($scheme, ['http', 'https'], true)) {
                     $errors[] = 'URL must start with http:// or https://.';
                 }
@@ -77,19 +62,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $selectedCourse = null;
-
         if ($course_id !== '') {
-
             $selectedCourse = filter_var($course_id, FILTER_VALIDATE_INT);
-
             if ($selectedCourse === false || $selectedCourse < 1) {
                 $errors[] = 'Invalid course selected.';
             } else {
-                $check = $pdo->prepare(
-                    'SELECT course_id FROM Courses WHERE course_id = :id'
-                );
+                $check = $pdo->prepare('SELECT course_id FROM Courses WHERE course_id = :id');
                 $check->execute(['id' => $selectedCourse]);
-
                 if (!$check->fetch()) {
                     $errors[] = 'Selected course does not exist.';
                 }
@@ -97,17 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $selectedType = filter_var($resource_type_id, FILTER_VALIDATE_INT);
-
         if ($selectedType === false || $selectedType < 1) {
             $errors[] = 'Please select a resource type.';
         } else {
-            $check = $pdo->prepare(
-                'SELECT resource_type_id
-                 FROM ResourceTypes
-                 WHERE resource_type_id = :id'
-            );
+            $check = $pdo->prepare('SELECT resource_type_id FROM ResourceTypes WHERE resource_type_id = :id');
             $check->execute(['id' => $selectedType]);
-
             if (!$check->fetch()) {
                 $errors[] = 'Selected resource type does not exist.';
             }
@@ -175,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'description'      => $description,
                     'resource_url'     => $resource_url !== '' ? $resource_url : null,
                     'image'            => $imageFile,
-                    'id'               => $id,
+                    'id'               => $id
                 ]);
 
                 if ($imageFile !== null && !empty($resource['image'])) {
@@ -186,37 +159,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 setFlash('success', 'Learning resource updated successfully.');
-
                 header('Location: index.php');
                 exit;
-
             } catch (PDOException $e) {
                 if ($imagePath !== null && is_file($imagePath)) {
                     unlink($imagePath);
                 }
                 error_log($e->getMessage());
-
                 $errors[] = 'Unable to update the resource. Please try again.';
             }
         }
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
     <title>Edit Learning Resource</title>
 </head>
-
 <body>
+    <header class="site-header">
+        <div class="brand">
+            <p><strong>Learning Resources</strong></p>
+        </div>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="index.php">Home</a></li>
+                <li><a href="index.php">Resources</a></li>
+                <li><a href="add.php">Add resource</a></li>
+                <li><a href="logout.php">Logout</a></li>
+            </ul>
+        </nav>
+    </header>
+
     <main class="page-layout form-page">
         <div>
-
             <h1>Edit Learning Resource</h1>
 
             <?php if (!empty($errors)): ?>
@@ -228,92 +208,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <form class="crud-form" method="POST" enctype="multipart/form-data">
+                <label for="title">Resource Title:</label>
+                <input type="text" id="title" name="title" maxlength="150"
+                       value="<?= e($title) ?>" required>
 
-                <label for="title">Resource Title:</label><br>
-
-                <input
-                    type="text"
-                    id="title"
-                    name="title"
-                    maxlength="150"
-                    value="<?= e($title) ?>"
-                    required
-                >
-
-                <br><br>
-
-                <label for="description">Description:</label><br>
-
+                <label for="description">Description:</label>
                 <textarea id="description" name="description"><?= e($description) ?></textarea>
 
-                <br><br>
-
-                <label for="course_id">Select Course:</label><br>
-
+                <label for="course_id">Select Course:</label>
                 <select id="course_id" name="course_id">
                     <option value="">No course selected</option>
-
                     <?php foreach ($courses as $course): ?>
-                        <option
-                            value="<?= (int) $course['course_id'] ?>"
-                            <?= (string) $course_id === (string) $course['course_id'] ? 'selected' : '' ?>
-                        >
+                        <option value="<?= (int) $course['course_id'] ?>"
+                            <?= (string) $course_id === (string) $course['course_id'] ? 'selected' : '' ?>>
                             <?= e($course['title']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
 
-                <br><br>
-
-                <label for="resource_type_id">Resource Type:</label><br>
-
+                <label for="resource_type_id">Resource Type:</label>
                 <select id="resource_type_id" name="resource_type_id" required>
                     <option value="">Choose resource type</option>
-
                     <?php foreach ($resourceTypes as $type): ?>
-                        <option
-                            value="<?= (int) $type['resource_type_id'] ?>"
-                            <?= (string) $resource_type_id === (string) $type['resource_type_id'] ? 'selected' : '' ?>
-                        >
+                        <option value="<?= (int) $type['resource_type_id'] ?>"
+                            <?= (string) $resource_type_id === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
                             <?= e($type['type_name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
 
-                <br><br>
-
-                <label for="resource_url">Resource URL:</label><br>
-
-                <input
-                    type="url"
-                    id="resource_url"
-                    name="resource_url"
-                    maxlength="500"
-                    value="<?= e($resource_url) ?>"
-                >
-
-                <br><br>
+                <label for="resource_url">Resource URL:</label>
+                <input type="url" id="resource_url" name="resource_url" maxlength="500"
+                       value="<?= e($resource_url) ?>">
 
                 <?php if (!empty($resource['image'])): ?>
                     <p>Current image:</p>
                     <img src="uploads/<?= rawurlencode($resource['image']) ?>" alt="" width="200">
-                    <br><br>
                 <?php endif; ?>
 
-                <label for="file">Replace image (JPG, PNG or WEBP, maximum 2 MB)</label><br>
-                <input type="file" id="file" name="file"
-                       accept="image/jpeg,image/png,image/webp">
-
-                <br><br>
+                <label for="file">Replace image (JPG, PNG or WEBP, maximum 2 MB)</label>
+                <input type="file" id="file" name="file" accept="image/jpeg,image/png,image/webp">
 
                 <button type="submit">Update Resource</button>
-
                 <a href="index.php">Cancel</a>
-
             </form>
-
         </div>
     </main>
 </body>
-
 </html>
