@@ -136,8 +136,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
             $file = $_FILES['file'] ?? null;
 
-            if ($file !== null && $file['error'] !== UPLOAD_ERR_NO_FILE) {
-                if ($file['error'] !== UPLOAD_ERR_OK) {
+            if ($file !== null &&
+                is_array($file) &&
+                isset($file['error']) &&
+                $file['error'] !== UPLOAD_ERR_NO_FILE
+            ) {
+                if (!isset($file['size'], $file['tmp_name']) ||
+                    !is_int($file['size']) ||
+                    !is_string($file['tmp_name'])
+                ) {
+                    $errors[] = 'The upload could not be read. Please try again.';
+                } elseif ($file['error'] !== UPLOAD_ERR_OK) {
                     $errors[] = 'The upload failed. Please try again.';
                 } elseif ($file['size'] > $maxSize) {
                     $errors[] = 'File is too large (maximum 2 MB).';

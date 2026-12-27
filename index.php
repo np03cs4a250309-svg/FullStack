@@ -22,6 +22,8 @@ if ($filter !== '') {
     if ($filterId !== false && $filterId > 0) {
         $where[] = 'l.resource_type_id = :filter';
         $params['filter'] = $filterId;
+    } else {
+        $filter = '';
     }
 }
 
@@ -60,154 +62,201 @@ $resourceTypes = $pdo->query(
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <link rel="stylesheet" href="style.css">
-
-    <title>Learning Resources</title>
-
+    <title>LearnHub - Student Learning Resource Platform</title>
 </head>
-
 <body>
-    <main class="page-layout list-page">
-        <div>
-
-    <h1>Learning Resources</h1>
-
-    <!-- Add Resource Button -->
-    <p>
-        <a href="add.php">
-            + Add New Resource
-        </a>
-    </p>
-
-    <form class="search-form" method="get" action="index.php">
-        <input type="search" name="q" placeholder="Search resources"
-               value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
-
-        <select name="filter">
-            <option value="">All resource types</option>
-            <?php foreach ($resourceTypes as $type): ?>
-                <option value="<?= (int) $type['resource_type_id'] ?>"
-                    <?= (string) $filter === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($type['type_name'], ENT_QUOTES, 'UTF-8') ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-
-        <button type="submit">Search</button>
-        <a href="index.php">Reset</a>
-    </form>
-
-    <p><?= $totalRecords ?> resource<?= $totalRecords === 1 ? '' : 's' ?> found</p>
-
-    <hr>
-
-    <!-- Check whether resources exist -->
-    <?php if (!$rows): ?>
-
-        <p>No records found.</p>
-
-    <?php else: ?>
-
-        <!-- Display all resources -->
-        <?php foreach ($rows as $row): ?>
-
-            <article>
-                <?php if (!empty($row['image'])): ?>
-                    <img src="uploads/<?= rawurlencode($row['image']) ?>"
-                         alt="" width="200">
-                <?php endif; ?>
-
-                <h3>
-                    <?= htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8') ?>
-                </h3>
-
-                <p>
-                    <strong>Type:</strong>
-                    <?= htmlspecialchars($row['type_name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8') ?>
-                    |
-                    <strong>Course:</strong>
-                    <?= htmlspecialchars($row['course_title'] ?? 'None', ENT_QUOTES, 'UTF-8') ?>
-                </p>
-
-                <p>
-                    <?= nl2br(htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
-                </p>
-
-                <!-- Display resource URL (http/https only) -->
-                <?php
-                $scheme = strtolower((string) parse_url($row['resource_url'] ?? '', PHP_URL_SCHEME));
-                ?>
-                <?php if (!empty($row['resource_url']) && in_array($scheme, ['http', 'https'], true)): ?>
-
-                    <p>
-                        <strong>Resource URL:</strong>
-
-                        <a
-                            href="<?= htmlspecialchars($row['resource_url'], ENT_QUOTES, 'UTF-8') ?>"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Open Resource
-                        </a>
-                    </p>
-
-                <?php endif; ?>
-
-                <p>
-                    <strong>Created:</strong>
-
-                    <?= htmlspecialchars($row['created_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-                </p>
-
-                <!-- Edit and Delete links -->
-                <p>
-
-                    <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">
-                        Edit
-                    </a>
-
-                    |
-
-                    <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">
-                        Delete
-                    </a>
-
-                </p>
-
-            </article>
-
-        <?php endforeach; ?>
-
-    <?php endif; ?>
-
-    <?php if ($totalPages > 1): ?>
-        <nav class="pagination">
-            <?php
-            for ($i = 1; $i <= $totalPages; $i++) {
-                $linkParams = ['page' => $i];
-                if ($search !== '') {
-                    $linkParams['q'] = $search;
-                }
-                if ($filter !== '') {
-                    $linkParams['filter'] = $filter;
-                }
-                $url = 'index.php?' . http_build_query($linkParams);
-                $current = $i === $page ? ' aria-current="page" class="active"' : '';
-                echo '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"' . $current . '>' . $i . '</a>';
-            }
-            ?>
-        </nav>
-    <?php endif; ?>
-
+    <header class="site-header">
+        <div class="brand">
+            <h1>LearnHub</h1>
+            <p>Your place for learning resources</p>
         </div>
-    </main>
-</body>
+        <nav class="main-nav">
+            <ul>
+                <li><a href="#home">Home</a></li>
+                <li><a href="#courses">Courses</a></li>
+                <li><a href="#materials">Study Materials</a></li>
+                <li><a href="#multimedia">Multimedia</a></li>
+                <li><a href="#announcements">Announcements</a></li>
+                <li><a href="add.php">Add Course</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ul>
+        </nav>
+    </header>
 
+    <div class="page-layout">
+        <main>
+            <section id="home" class="hero">
+                <figure>
+                    <img src="https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=1200&q=80"
+                         alt="Rows of books on shelves in a quiet library">
+                    <figcaption>Libraries and online resources help students learn at their own pace.</figcaption>
+                </figure>
+                <div class="hero-text">
+                    <h2>Welcome to LearnHub</h2>
+                    <p>LearnHub gives students easy access to courses, study materials, tutorials, videos and audio lessons in one organised place.</p>
+                    <a class="button" href="#courses">Explore Courses</a>
+                </div>
+            </section>
+
+            <section id="courses">
+                <h2>Learning Resources</h2>
+
+                <form class="search-form" method="get" action="index.php">
+                    <input type="search" name="q" placeholder="Search resources"
+                           value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+                    <select name="filter">
+                        <option value="">All resource types</option>
+                        <?php foreach ($resourceTypes as $type): ?>
+                            <option value="<?= (int) $type['resource_type_id'] ?>"
+                                <?= (string) $filter === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($type['type_name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="submit">Search</button>
+                    <a href="index.php">Reset</a>
+                </form>
+
+                <p><?= $totalRecords ?> resource<?= $totalRecords === 1 ? '' : 's' ?> found</p>
+
+                <?php if (!$rows): ?>
+                    <p>No records found.</p>
+                <?php else: ?>
+                    <div class="card-grid">
+                        <?php foreach ($rows as $row): ?>
+                            <article class="card">
+                                <?php if (!empty($row['image'])): ?>
+                                    <img src="uploads/<?= rawurlencode($row['image']) ?>"
+                                         alt="<?= htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?php endif; ?>
+
+                                <h3><?= htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                <p><?= nl2br(htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8')) ?></p>
+                                <p>
+                                    <strong>Type:</strong>
+                                    <?= htmlspecialchars($row['type_name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8') ?>
+                                    |
+                                    <strong>Course:</strong>
+                                    <?= htmlspecialchars($row['course_title'] ?? 'None', ENT_QUOTES, 'UTF-8') ?>
+                                </p>
+
+                                <?php
+                                $scheme = strtolower((string) parse_url($row['resource_url'] ?? '', PHP_URL_SCHEME));
+                                ?>
+                                <?php if (!empty($row['resource_url']) && in_array($scheme, ['http', 'https'], true)): ?>
+                                    <p>
+                                        <a href="<?= htmlspecialchars($row['resource_url'], ENT_QUOTES, 'UTF-8') ?>"
+                                           target="_blank" rel="noopener noreferrer">Open Resource</a>
+                                    </p>
+                                <?php endif; ?>
+
+                                <p>
+                                    <strong>Created:</strong>
+                                    <?= htmlspecialchars($row['created_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+                                </p>
+                                <p>
+                                    <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">Edit</a>
+                                    |
+                                    <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">Delete</a>
+                                </p>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($totalPages > 1): ?>
+                    <nav class="pagination">
+                        <?php
+                        for ($i = 1; $i <= $totalPages; $i++) {
+                            $linkParams = ['page' => $i];
+                            if ($search !== '') {
+                                $linkParams['q'] = $search;
+                            }
+                            if ($filter !== '') {
+                                $linkParams['filter'] = $filter;
+                            }
+                            $url = 'index.php?' . http_build_query($linkParams);
+                            $current = $i === $page ? ' aria-current="page" class="active"' : '';
+                            echo '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"' . $current . '>' . $i . '</a>';
+                        }
+                        ?>
+                    </nav>
+                <?php endif; ?>
+            </section>
+
+            <section id="materials">
+                <h2>Study Materials</h2>
+                <p>Download or open these resources to support your studies.</p>
+                <div class="materials-list">
+                    <article><h3>Lecture Notes</h3><p>Summaries of key topics from each module.</p><a href="https://openstax.org/" target="_blank" rel="noopener">Browse notes</a></article>
+                    <article><h3>Practice Worksheets</h3><p>Exercises with answers to test your understanding.</p><a href="https://www.khanacademy.org/" target="_blank" rel="noopener">Open worksheets</a></article>
+                    <article><h3>E-Books</h3><p>Free textbooks and reading lists.</p><a href="https://www.gutenberg.org/" target="_blank" rel="noopener">Read e-books</a></article>
+                    <article><h3>Past Papers</h3><p>Previous exam questions for revision.</p><a href="#contact">Request papers</a></article>
+                </div>
+            </section>
+
+            <section id="multimedia">
+                <h2>Multimedia Lessons</h2>
+                <article class="media-block">
+                    <h3>Video Lesson</h3>
+                    <video controls poster="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800&q=80">
+                        <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
+                    </video>
+                    <p>Watch this sample video lesson.</p>
+                </article>
+                <article class="media-block">
+                    <h3>Audio Lesson</h3>
+                    <audio controls>
+                        <source src="https://www.w3schools.com/html/horse.mp3" type="audio/mpeg">
+                    </audio>
+                </article>
+                <figure class="gallery-figure">
+                    <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=900&q=80"
+                         alt="Group of students studying together outdoors">
+                    <figcaption>Group study sessions help students share ideas and learn together.</figcaption>
+                </figure>
+            </section>
+
+            <section id="announcements">
+                <h2>Announcements</h2>
+                <article class="announcement"><h3>New Web Development Module</h3><p>A new module on responsive design is now available.</p></article>
+                <article class="announcement"><h3>Revision Week</h3><p>Revision materials will be uploaded before the end of the month.</p></article>
+                <article class="announcement"><h3>Library Hours Extended</h3><p>Online library access is now open 24 hours a day.</p></article>
+            </section>
+        </main>
+
+        <aside class="sidebar">
+            <section>
+                <h2>Quick Links</h2>
+                <ul>
+                    <li><a href="https://developer.mozilla.org/" target="_blank" rel="noopener">MDN Web Docs</a></li>
+                    <li><a href="https://www.w3schools.com/" target="_blank" rel="noopener">W3Schools</a></li>
+                    <li><a href="https://www.khanacademy.org/" target="_blank" rel="noopener">Khan Academy</a></li>
+                    <li><a href="https://www.coursera.org/" target="_blank" rel="noopener">Coursera</a></li>
+                </ul>
+            </section>
+            <section>
+                <h2>Study Tips</h2>
+                <ol><li>Set a daily study schedule.</li><li>Take short breaks.</li><li>Review notes regularly.</li><li>Practise with past papers.</li></ol>
+            </section>
+            <section>
+                <h2>Categories</h2>
+                <ul><li>Technology</li><li>Mathematics</li><li>Science</li><li>Languages</li><li>Business</li></ul>
+            </section>
+        </aside>
+    </div>
+
+    <footer id="contact" class="site-footer">
+        <div class="footer-grid">
+            <section><h2>LearnHub</h2><p>Student learning resource platform.</p></section>
+            <section><h2>Contact</h2><p>Email: learnhub@example.com</p></section>
+            <section><h2>Follow</h2><p>LinkedIn | GitHub | YouTube</p></section>
+        </div>
+        <p class="copyright">&copy; <?= date('Y') ?> LearnHub</p>
+    </footer>
+</body>
 </html>
