@@ -28,169 +28,190 @@ $resourceTypes = $pdo->query(
 // Check whether the form was submitted.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Collect submitted values.
-    $title = trim($_POST['title'] ?? '');
-    $description = trim($_POST['description'] ?? '');
-    $resource_url = trim($_POST['resource_url'] ?? '');
-    $course_id = $_POST['course_id'] ?? '';
-    $resource_type_id = $_POST['resource_type_id'] ?? '';
+    // If the upload is bigger than post_max_size, PHP discards $_POST and
+    // $_FILES completely, so detect that before validating anything.
+    if (empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
 
-    // Validate title.
-    if ($title === '' || mb_strlen($title) > 150) {
-        $errors[] = 'Title is required and must not exceed 150 characters.';
-    }
+        $errors[] = 'The upload is too large for the server (try an image under 2 MB).';
 
-    // Validate description.
-    if (mb_strlen($description) > 65535) {
-        $errors[] = 'Description is too long.';
-    }
+    } else {
 
-    // Validate resource URL.
-    if ($resource_url !== '') {
-        if (
-            mb_strlen($resource_url) > 500 ||
-            !filter_var($resource_url, FILTER_VALIDATE_URL)
-        ) {
-            $errors[] = 'Please enter a valid URL (maximum 500 characters).';
+        // Collect submitted values.
+        $title = trim($_POST['title'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $resource_url = trim($_POST['resource_url'] ?? '');
+        $course_id = $_POST['course_id'] ?? '';
+        $resource_type_id = $_POST['resource_type_id'] ?? '';
+
+        // Validate title.
+        if ($title === '' || mb_strlen($title) > 150) {
+            $errors[] = 'Title is required and must not exceed 150 characters.';
         }
-    }
 
-    // Validate course selection.
-    $selectedCourse = null;
+        // Validate description.
+        if (mb_strlen($description) > 65535) {
+            $errors[] = 'Description is too long.';
+        }
 
-    if ($course_id !== '') {
+        // Validate resource URL.
+        if ($resource_url !== '') {
+            if (
+                mb_strlen($resource_url) > 500 ||
+                !filter_var($resource_url, FILTER_VALIDATE_URL)
+            ) {
+                $errors[] = 'Please enter a valid URL (maximum 500 characters).';
+            } else {
+                // Only allow http and https links (blocks javascript: etc.).
+                $scheme = strtolower((string) parse_url($resource_url, PHP_URL_SCHEME));
 
-        $selectedCourse = filter_var(
-            $course_id,
+                if (!in_array($scheme, ['http', 'https'], true)) {
+                    $errors[] = 'URL must start with http:// or https://.';
+                }
+            }
+        }
+
+        // Validate course selection.
+        $selectedCourse = null;
+
+        if ($course_id !== '') {
+
+            $selectedCourse = filter_var(
+                $course_id,
+                FILTER_VALIDATE_INT
+            );
+
+            if ($selectedCourse === false || $selectedCourse < 1) {
+
+                $errors[] = 'Invalid course selected.';
+
+            } else {
+
+                $check = $pdo->prepare(
+                    'SELECT course_id FROM Courses
+                     WHERE course_id = :id'
+                );
+
+                $check->execute(['id' => $selectedCourse]);
+
+                if (!$check->fetch()) {
+                    $errors[] = 'Selected course does not exist.';
+                }
+            }
+        }
+
+        // Validate resource type.
+        $selectedType = filter_var(
+            $resource_type_id,
             FILTER_VALIDATE_INT
         );
 
-        if ($selectedCourse === false || $selectedCourse < 1) {
+        if ($selectedType === false || $selectedType < 1) {
 
-            $errors[] = 'Invalid course selected.';
+            $errors[] = 'Please select a resource type.';
 
         } else {
 
             $check = $pdo->prepare(
-                'SELECT course_id FROM Courses
-                 WHERE course_id = :id'
+                'SELECT resource_type_id FROM ResourceTypes
+                 WHERE resource_type_id = :id'
             );
 
-            $check->execute(['id' => $selectedCourse]);
+            $check->execute(['id' => $selectedType]);
 
             if (!$check->fetch()) {
-                $errors[] = 'Selected course does not exist.';
+                $errors[] = 'Selected resource type does not exist.';
             }
         }
-    }
 
-    // Validate resource type.
-    $selectedType = filter_var(
-        $resource_type_id,
-        FILTER_VALIDATE_INT
-    );
+        // Handle the optional image upload.
+        $imageFile = null;
+        $imagePath = null;
 
-    if ($selectedType === false || $selectedType < 1) {
+        if (empty($errors)) {
+            $maxSize = 2 * 1024 * 1024;
+            $allowed = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+            ];
+            $file = $_FILES['file'] ?? null;
 
-        $errors[] = 'Please select a resource type.';
-
-    } else {
-
-        $check = $pdo->prepare(
-            'SELECT resource_type_id FROM ResourceTypes
-             WHERE resource_type_id = :id'
-        );
-
-        $check->execute(['id' => $selectedType]);
-
-        if (!$check->fetch()) {
-            $errors[] = 'Selected resource type does not exist.';
-        }
-    }
-
-    $imageFile = null;
-    $imagePath = null;
-
-    if (empty($errors)) {
-        $maxSize = 2 * 1024 * 1024;
-        $allowed = [
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-        ];
-        $file = $_FILES['file'] ?? null;
-
-        if ($file !== null && $file['error'] !== UPLOAD_ERR_NO_FILE) {
-            if ($file['error'] !== UPLOAD_ERR_OK) {
-                $errors[] = 'The upload failed. Please try again.';
-            } elseif ($file['size'] > $maxSize) {
-                $errors[] = 'File is too large (maximum 2 MB).';
-            } else {
-                $finfo = new finfo(FILEINFO_MIME_TYPE);
-                $mime = $finfo->file($file['tmp_name']);
-                if (!isset($allowed[$mime])) {
-                    $errors[] = 'Only JPG, PNG or WEBP images are allowed.';
+            if ($file !== null && $file['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($file['error'] !== UPLOAD_ERR_OK) {
+                    $errors[] = 'The upload failed. Please try again.';
+                } elseif ($file['size'] > $maxSize) {
+                    $errors[] = 'File is too large (maximum 2 MB).';
                 } else {
-                    $imageFile = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
-                    $imagePath = __DIR__ . '/uploads/' . $imageFile;
-                    if (!is_dir(__DIR__ . '/uploads')) {
-                        mkdir(__DIR__ . '/uploads', 0755, true);
-                    }
-                    if (!move_uploaded_file($file['tmp_name'], $imagePath)) {
-                        $errors[] = 'The image could not be saved.';
-                        $imageFile = null;
-                        $imagePath = null;
+                    $finfo = new finfo(FILEINFO_MIME_TYPE);
+                    $mime = $finfo->file($file['tmp_name']);
+
+                    if (!isset($allowed[$mime])) {
+                        $errors[] = 'Only JPG, PNG or WEBP images are allowed.';
+                    } else {
+                        $imageFile = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+                        $imagePath = __DIR__ . '/uploads/' . $imageFile;
+
+                        if (!is_dir(__DIR__ . '/uploads')) {
+                            mkdir(__DIR__ . '/uploads', 0755, true);
+                        }
+
+                        if (!move_uploaded_file($file['tmp_name'], $imagePath)) {
+                            $errors[] = 'The image could not be saved.';
+                            $imageFile = null;
+                            $imagePath = null;
+                        }
                     }
                 }
             }
         }
-    }
 
-    if (empty($errors)) {
-        try {
-            $stmt = $pdo->prepare(
-                'INSERT INTO LearningResources
-                (
-                    course_id,
-                    resource_type_id,
-                    title,
-                    description,
-                    resource_url,
-                    image,
-                    created_at
-                )
-                VALUES
-                (
-                    :course_id,
-                    :resource_type_id,
-                    :title,
-                    :description,
-                    :resource_url,
-                    :image,
-                    CURRENT_DATE
-                )'
-            );
+        // Save the resource.
+        if (empty($errors)) {
+            try {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO LearningResources
+                    (
+                        course_id,
+                        resource_type_id,
+                        title,
+                        description,
+                        resource_url,
+                        image,
+                        created_at
+                    )
+                    VALUES
+                    (
+                        :course_id,
+                        :resource_type_id,
+                        :title,
+                        :description,
+                        :resource_url,
+                        :image,
+                        CURRENT_DATE
+                    )'
+                );
 
-            $stmt->execute([
-                'course_id' => $selectedCourse,
-                'resource_type_id' => $selectedType,
-                'title' => $title,
-                'description' => $description,
-                'resource_url' => $resource_url !== '' ? $resource_url : null,
-                'image' => $imageFile
-            ]);
+                $stmt->execute([
+                    'course_id' => $selectedCourse,
+                    'resource_type_id' => $selectedType,
+                    'title' => $title,
+                    'description' => $description,
+                    'resource_url' => $resource_url !== '' ? $resource_url : null,
+                    'image' => $imageFile
+                ]);
 
-            // Redirect after successful insertion.
-            header('Location: index.php');
-            exit;
+                // Redirect after successful insertion.
+                header('Location: index.php');
+                exit;
 
-        } catch (PDOException $e) {
-            if ($imagePath !== null && is_file($imagePath)) {
-                unlink($imagePath);
+            } catch (PDOException $e) {
+                if ($imagePath !== null && is_file($imagePath)) {
+                    unlink($imagePath);
+                }
+                error_log($e->getMessage());
+
+                $errors[] = 'Unable to save the resource. Please try again.';
             }
-            error_log($e->getMessage());
-
-            $errors[] = 'Unable to save the resource. Please try again.';
         }
     }
 }

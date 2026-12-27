@@ -1,18 +1,22 @@
-
 <?php
 require __DIR__ . '/connect.php';
 
-$search = trim($_GET['q'] ?? '');
-$filter = trim($_GET['filter'] ?? '');
+// Read query-string values safely (ignore arrays like ?q[]=x).
+$search = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
+$filter = isset($_GET['filter']) && is_string($_GET['filter']) ? trim($_GET['filter']) : '';
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 10;
 
 $where = [];
 $params = [];
+
 if ($search !== '') {
+    // Escape LIKE wildcards so "%" and "_" are searched literally.
+    $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
     $where[] = 'l.title LIKE :search';
-    $params['search'] = '%' . $search . '%';
+    $params['search'] = '%' . $escaped . '%';
 }
+
 if ($filter !== '') {
     $filterId = filter_var($filter, FILTER_VALIDATE_INT);
     if ($filterId !== false && $filterId > 0) {
@@ -22,7 +26,9 @@ if ($filter !== '') {
 }
 
 $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-$fromSql = ' FROM LearningResources l';
+$fromSql = ' FROM LearningResources l
+             LEFT JOIN Courses c ON c.course_id = l.course_id
+             LEFT JOIN ResourceTypes t ON t.resource_type_id = l.resource_type_id';
 
 $count = $pdo->prepare('SELECT COUNT(*)' . $fromSql . $whereSql);
 $count->execute($params);
@@ -32,7 +38,9 @@ $page = min($page, $totalPages);
 $offset = ($page - 1) * $perPage;
 
 $sql = 'SELECT l.resource_id, l.title, l.description, l.resource_url,
-               l.created_at, l.image'
+               l.created_at, l.image,
+               c.title AS course_title,
+               t.type_name'
      . $fromSql . $whereSql
      . ' ORDER BY l.resource_id DESC LIMIT :limit OFFSET :offset';
 
@@ -66,7 +74,7 @@ $resourceTypes = $pdo->query(
 </head>
 
 <body>
-    <main class="page-layout">
+    <main class="page-layout list-page">
         <div>
 
     <h1>Learning Resources</h1>
@@ -96,6 +104,8 @@ $resourceTypes = $pdo->query(
         <a href="index.php">Reset</a>
     </form>
 
+    <p><?= $totalRecords ?> resource<?= $totalRecords === 1 ? '' : 's' ?> found</p>
+
     <hr>
 
     <!-- Check whether resources exist -->
@@ -119,11 +129,22 @@ $resourceTypes = $pdo->query(
                 </h3>
 
                 <p>
+                    <strong>Type:</strong>
+                    <?= htmlspecialchars($row['type_name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8') ?>
+                    |
+                    <strong>Course:</strong>
+                    <?= htmlspecialchars($row['course_title'] ?? 'None', ENT_QUOTES, 'UTF-8') ?>
+                </p>
+
+                <p>
                     <?= nl2br(htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
                 </p>
 
-                <!-- Display resource URL -->
-                <?php if (!empty($row['resource_url'])): ?>
+                <!-- Display resource URL (http/https only) -->
+                <?php
+                $scheme = strtolower((string) parse_url($row['resource_url'] ?? '', PHP_URL_SCHEME));
+                ?>
+                <?php if (!empty($row['resource_url']) && in_array($scheme, ['http', 'https'], true)): ?>
 
                     <p>
                         <strong>Resource URL:</strong>
@@ -161,8 +182,6 @@ $resourceTypes = $pdo->query(
                 </p>
 
             </article>
-
-            <hr>
 
         <?php endforeach; ?>
 

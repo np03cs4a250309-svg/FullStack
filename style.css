@@ -346,6 +346,11 @@ figcaption {
   padding: 20px;
 }
 
+.list-page {
+  grid-template-columns: 1fr;
+  max-width: 900px;
+}
+
 .crud-form {
   display: flex;
   flex-direction: column;

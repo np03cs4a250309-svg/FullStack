@@ -1,7 +1,8 @@
-
 <?php
 
 require __DIR__ . '/connect.php';
+
+session_start();
 
 $errors = [];
 $deleted = false;
@@ -10,6 +11,7 @@ $deleted = false;
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 if (!$id || $id < 1) {
+    http_response_code(400);
     exit('Invalid resource ID.');
 }
 
@@ -24,36 +26,51 @@ $stmt->execute(['id' => $id]);
 $resource = $stmt->fetch();
 
 if (!$resource) {
+    http_response_code(404);
     exit('Learning resource not found.');
+}
+
+// Create a CSRF token for the confirmation form.
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
 // Process delete confirmation.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    try {
+    $token = $_POST['csrf_token'] ?? '';
 
-        $delete = $pdo->prepare(
-            'DELETE FROM LearningResources
-             WHERE resource_id = :id'
-        );
+    if (!hash_equals($_SESSION['csrf_token'], $token)) {
 
-        $delete->execute(['id' => $id]);
+        $errors[] = 'Invalid request. Please reload the page and try again.';
 
-        if (!empty($resource['image'])) {
-            $path = __DIR__ . '/uploads/' . basename($resource['image']);
-            if (is_file($path)) {
-                unlink($path);
+    } else {
+
+        try {
+
+            $delete = $pdo->prepare(
+                'DELETE FROM LearningResources
+                 WHERE resource_id = :id'
+            );
+
+            $delete->execute(['id' => $id]);
+
+            if (!empty($resource['image'])) {
+                $path = __DIR__ . '/uploads/' . basename($resource['image']);
+                if (is_file($path)) {
+                    unlink($path);
+                }
             }
+
+            // Mark deletion as successful.
+            $deleted = true;
+
+        } catch (PDOException $e) {
+
+            error_log($e->getMessage());
+
+            $errors[] = 'Unable to delete this resource. Please try again.';
         }
-
-        // Mark deletion as successful.
-        $deleted = true;
-
-    } catch (PDOException $e) {
-
-        error_log($e->getMessage());
-
-        $errors[] = 'Unable to delete this resource. Please try again.';
     }
 }
 
@@ -65,11 +82,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <link rel="stylesheet" href="style.css">
     <title>Delete Learning Resource</title>
 </head>
 
 <body>
+    <main class="page-layout form-page">
+        <div>
 
     <?php if ($deleted): ?>
 
@@ -111,7 +130,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?= htmlspecialchars($resource['description'] ?? '', ENT_QUOTES, 'UTF-8') ?>
         </p>
 
-        <form method="POST">
+        <form class="crud-form" method="POST">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>"
+            >
 
             <button type="submit">
                 Yes, Delete Resource
@@ -123,5 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <?php endif; ?>
 
+        </div>
+    </main>
 </body>
 </html>
