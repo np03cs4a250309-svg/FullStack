@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/connect.php';
+require __DIR__ . '/session.php';
 
 // Read query-string values safely (ignore arrays like ?q[]=x).
 $search = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
@@ -56,21 +57,18 @@ $rows = $stmt->fetchAll();
 $resourceTypes = $pdo->query(
     'SELECT resource_type_id, type_name FROM ResourceTypes ORDER BY type_name'
 )->fetchAll();
+
+$flash = getFlash();
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <link rel="stylesheet" href="style.css">
-
     <title>Learning Resources</title>
-
 </head>
 
 <body>
@@ -78,6 +76,25 @@ $resourceTypes = $pdo->query(
         <div>
 
     <h1>Learning Resources</h1>
+
+    <!-- Login / Logout state -->
+    <p>
+        <?php if (isLoggedIn()): ?>
+            Logged in as <strong><?= e($_SESSION['username']) ?></strong>
+            |
+            <a href="profile.php">Profile</a>
+            |
+            <a href="logout.php">Logout</a>
+        <?php else: ?>
+            <a href="login.php">Login</a>
+        <?php endif; ?>
+    </p>
+
+    <?php if ($flash !== null): ?>
+        <p style="color: <?= $flash['type'] === 'error' ? 'red' : 'green' ?>;">
+            <?= e($flash['message']) ?>
+        </p>
+    <?php endif; ?>
 
     <!-- Add Resource Button -->
     <p>
@@ -88,14 +105,14 @@ $resourceTypes = $pdo->query(
 
     <form class="search-form" method="get" action="index.php">
         <input type="search" name="q" placeholder="Search resources"
-               value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+               value="<?= e($search) ?>">
 
         <select name="filter">
             <option value="">All resource types</option>
             <?php foreach ($resourceTypes as $type): ?>
                 <option value="<?= (int) $type['resource_type_id'] ?>"
                     <?= (string) $filter === (string) $type['resource_type_id'] ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($type['type_name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= e($type['type_name']) ?>
                 </option>
             <?php endforeach; ?>
         </select>
@@ -125,19 +142,19 @@ $resourceTypes = $pdo->query(
                 <?php endif; ?>
 
                 <h3>
-                    <?= htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= e($row['title']) ?>
                 </h3>
 
                 <p>
                     <strong>Type:</strong>
-                    <?= htmlspecialchars($row['type_name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8') ?>
+                    <?= e($row['type_name'] ?? 'Unknown') ?>
                     |
                     <strong>Course:</strong>
-                    <?= htmlspecialchars($row['course_title'] ?? 'None', ENT_QUOTES, 'UTF-8') ?>
+                    <?= e($row['course_title'] ?? 'None') ?>
                 </p>
 
                 <p>
-                    <?= nl2br(htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
+                    <?= nl2br(e($row['description'] ?? '')) ?>
                 </p>
 
                 <!-- Display resource URL (http/https only) -->
@@ -150,7 +167,7 @@ $resourceTypes = $pdo->query(
                         <strong>Resource URL:</strong>
 
                         <a
-                            href="<?= htmlspecialchars($row['resource_url'], ENT_QUOTES, 'UTF-8') ?>"
+                            href="<?= e($row['resource_url']) ?>"
                             target="_blank"
                             rel="noopener noreferrer"
                         >
@@ -162,23 +179,22 @@ $resourceTypes = $pdo->query(
 
                 <p>
                     <strong>Created:</strong>
-
-                    <?= htmlspecialchars($row['created_at'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+                    <?= e($row['created_at'] ?? '') ?>
                 </p>
 
-                <!-- Edit and Delete links -->
+                <!-- Edit and Delete links (only when logged in) -->
                 <p>
-
-                    <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">
-                        Edit
-                    </a>
-
-                    |
-
-                    <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">
-                        Delete
-                    </a>
-
+                    <?php if (isLoggedIn()): ?>
+                        <a href="edit.php?id=<?= (int) $row['resource_id'] ?>">
+                            Edit
+                        </a>
+                        |
+                        <a href="delete.php?id=<?= (int) $row['resource_id'] ?>">
+                            Delete
+                        </a>
+                    <?php else: ?>
+                        <a href="login.php">Login to edit or delete</a>
+                    <?php endif; ?>
                 </p>
 
             </article>
@@ -200,7 +216,7 @@ $resourceTypes = $pdo->query(
                 }
                 $url = 'index.php?' . http_build_query($linkParams);
                 $current = $i === $page ? ' aria-current="page" class="active"' : '';
-                echo '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"' . $current . '>' . $i . '</a>';
+                echo '<a href="' . e($url) . '"' . $current . '>' . $i . '</a>';
             }
             ?>
         </nav>

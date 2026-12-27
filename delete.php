@@ -1,13 +1,11 @@
 <?php
-
 require __DIR__ . '/connect.php';
+require __DIR__ . '/session.php';
 
-session_start();
+requireLogin();
 
 $errors = [];
-$deleted = false;
 
-// Get resource ID.
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 if (!$id || $id < 1) {
@@ -15,14 +13,10 @@ if (!$id || $id < 1) {
     exit('Invalid resource ID.');
 }
 
-// Find the selected resource.
 $stmt = $pdo->prepare(
-    'SELECT * FROM LearningResources
-     WHERE resource_id = :id'
+    'SELECT * FROM LearningResources WHERE resource_id = :id'
 );
-
 $stmt->execute(['id' => $id]);
-
 $resource = $stmt->fetch();
 
 if (!$resource) {
@@ -30,12 +24,10 @@ if (!$resource) {
     exit('Learning resource not found.');
 }
 
-// Create a CSRF token for the confirmation form.
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Process delete confirmation.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $token = $_POST['csrf_token'] ?? '';
@@ -47,12 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         try {
-
             $delete = $pdo->prepare(
-                'DELETE FROM LearningResources
-                 WHERE resource_id = :id'
+                'DELETE FROM LearningResources WHERE resource_id = :id'
             );
-
             $delete->execute(['id' => $id]);
 
             if (!empty($resource['image'])) {
@@ -62,18 +51,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Mark deletion as successful.
-            $deleted = true;
+            setFlash('success', 'Learning resource deleted successfully.');
+
+            header('Location: index.php');
+            exit;
 
         } catch (PDOException $e) {
-
             error_log($e->getMessage());
-
             $errors[] = 'Unable to delete this resource. Please try again.';
         }
     }
 }
-
 ?>
 
 <!DOCTYPE html>
@@ -90,65 +78,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="page-layout form-page">
         <div>
 
-    <?php if ($deleted): ?>
+            <h1>Delete Learning Resource</h1>
 
-        <h1>Resource Deleted Successfully!</h1>
+            <?php if (!empty($errors)): ?>
+                <ul style="color: red;">
+                    <?php foreach ($errors as $error): ?>
+                        <li><?= e($error) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
 
-        <p>The learning resource has been removed from the database.</p>
+            <h3>Are you sure you want to delete this resource?</h3>
 
-        <a href="index.php">Back to Learning Resources</a>
+            <p>
+                <strong>Title:</strong>
+                <?= e($resource['title']) ?>
+            </p>
 
-    <?php else: ?>
+            <p>
+                <strong>Description:</strong>
+                <?= e($resource['description'] ?? '') ?>
+            </p>
 
-        <h1>Delete Learning Resource</h1>
+            <form class="crud-form" method="POST">
 
-        <?php if (!empty($errors)): ?>
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?= e($_SESSION['csrf_token']) ?>"
+                >
 
-            <ul style="color: red;">
+                <button type="submit">Yes, Delete Resource</button>
 
-                <?php foreach ($errors as $error): ?>
+                <a href="index.php">Cancel</a>
 
-                    <li>
-                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
-                    </li>
-
-                <?php endforeach; ?>
-
-            </ul>
-
-        <?php endif; ?>
-
-        <h3>Are you sure you want to delete this resource?</h3>
-
-        <p>
-            <strong>Title:</strong>
-            <?= htmlspecialchars($resource['title'], ENT_QUOTES, 'UTF-8') ?>
-        </p>
-
-        <p>
-            <strong>Description:</strong>
-            <?= htmlspecialchars($resource['description'] ?? '', ENT_QUOTES, 'UTF-8') ?>
-        </p>
-
-        <form class="crud-form" method="POST">
-
-            <input
-                type="hidden"
-                name="csrf_token"
-                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>"
-            >
-
-            <button type="submit">
-                Yes, Delete Resource
-            </button>
-
-            <a href="index.php">Cancel</a>
-
-        </form>
-
-    <?php endif; ?>
+            </form>
 
         </div>
     </main>
 </body>
+
 </html>
