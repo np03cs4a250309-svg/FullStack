@@ -1,4 +1,4 @@
-* {
+﻿* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -137,6 +137,7 @@ figcaption {
   color: #fff;
 }
 
+/* Card grid used for Learning Resources and Week 2 Featured Courses */
 .card-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -260,14 +261,16 @@ figcaption {
   min-width: 0;
 }
 
-.page-layout article {
+/* Only style non-card articles (e.g. materials list, forms, etc.)
+   so resource cards keep their full-width 160px images */
+.page-layout article:not(.card) {
   border: 1px solid #cfe0d9;
   background: #fff;
   padding: 16px;
   margin-bottom: 16px;
 }
 
-.page-layout article img {
+.page-layout article:not(.card) img {
   width: 200px;
   height: 140px;
   object-fit: cover;
@@ -368,6 +371,21 @@ figcaption {
 .crud-form textarea {
   min-height: 120px;
   resize: vertical;
+}
+
+/* Login / session messages */
+.flash-message,
+.welcome-message {
+  background: #e6f4ef;
+  border: 1px solid #1b5e4b;
+  color: #12403a;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+}
+
+.flash-message {
+  font-weight: bold;
 }
 
 @media (max-width: 992px) {

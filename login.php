@@ -1,14 +1,44 @@
 <?php
-require __DIR__ . '/auth_check.php';
 
-if (isLoggedIn()) {
-    header('Location: index.php');
-    exit;
+require __DIR__ . '/session_config.php';
+require __DIR__ . '/connect.php';
+
+$username = '';
+$errors = [];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    if ($username === '' || $password === '') {
+        $errors[] = 'Incorrect username or password.';
+    } else {
+        try {
+            $statement = $pdo->prepare(
+                'SELECT id, username, password FROM users
+                 WHERE username = :username'
+            );
+            $statement->execute(['username' => $username]);
+            $user = $statement->fetch();
+
+            if (!$user || !password_verify($password, $user['password'])) {
+                $errors[] = 'Incorrect username or password.';
+            } else {
+                session_regenerate_id(true);
+
+                $_SESSION['user_id'] = (int) $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['flash_message'] = 'Login successful! Welcome, ' . $user['username'] . '.';
+
+                header('Location: index.php');
+                exit;
+            }
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            $errors[] = 'Incorrect username or password.';
+        }
+    }
 }
-
-$errors = $_SESSION['login_errors'] ?? [];
-$username = $_SESSION['login_username'] ?? '';
-unset($_SESSION['login_errors'], $_SESSION['login_username']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,18 +46,17 @@ unset($_SESSION['login_errors'], $_SESSION['login_username']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
-    <title>Login</title>
+    <title>Login - LearnHub</title>
 </head>
 <body>
     <header class="site-header">
         <div class="brand">
-            <p><strong>Learning Resources</strong></p>
+            <h1>LearnHub</h1>
+            <p>Your place for learning resources</p>
         </div>
         <nav class="main-nav">
             <ul>
                 <li><a href="index.php">Home</a></li>
-                <li><a href="index.php">Resources</a></li>
-                <li><a href="add.php">Add resource</a></li>
                 <li><a href="login.php">Login</a></li>
                 <li><a href="register.php">Register</a></li>
             </ul>
@@ -41,22 +70,23 @@ unset($_SESSION['login_errors'], $_SESSION['login_username']);
             <?php if (!empty($errors)): ?>
                 <ul style="color: red;">
                     <?php foreach ($errors as $error): ?>
-                        <li><?= e($error) ?></li>
+                        <li><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
 
-            <form class="crud-form" method="POST" action="login_check.php">
+            <form class="crud-form" method="POST" action="login.php">
                 <label for="username">Username:</label>
                 <input type="text" id="username" name="username"
-                       maxlength="50" value="<?= e($username) ?>" required>
+                       maxlength="50"
+                       value="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>"
+                       required>
 
                 <label for="password">Password:</label>
                 <input type="password" id="password" name="password" required>
 
-                <button type="submit">Log In</button>
+                <button type="submit">Login</button>
                 <a href="register.php">Register</a>
-                <a href="index.php">Back to Resources</a>
             </form>
         </div>
     </main>

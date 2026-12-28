@@ -1,55 +1,47 @@
 <?php
-require __DIR__ . '/auth_check.php';
 
-$errors = [];
+require __DIR__ . '/session_config.php';
+require __DIR__ . '/connect.php';
+
 $username = '';
-$usersFile = __DIR__ . '/users.json';
-
-$users = [];
-if (is_file($usersFile)) {
-    $decoded = json_decode(file_get_contents($usersFile), true);
-    if (is_array($decoded)) {
-        $users = $decoded;
-    }
-}
+$errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
-    $confirm  = $_POST['confirm_password'] ?? '';
 
-    if ($username === '' || mb_strlen($username) > 50) {
-        $errors[] = 'Username is required (maximum 50 characters).';
-    }
+    if ($username === '' || $password === '') {
+        $errors[] = 'Please fill in all fields.';
+    } elseif (mb_strlen($username) > 50) {
+        $errors[] = 'Username must not exceed 50 characters.';
+    } else {
+        try {
+            $check = $pdo->prepare(
+                'SELECT id FROM users WHERE username = :username'
+            );
+            $check->execute(['username' => $username]);
 
-    if (isset($users[$username])) {
-        $errors[] = 'That username is already registered.';
-    }
+            if ($check->fetch()) {
+                $errors[] = 'That username is already taken.';
+            } else {
+                $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
-    if (strlen($password) < 4) {
-        $errors[] = 'Password must be at least 4 characters.';
-    }
+                $insert = $pdo->prepare(
+                    'INSERT INTO users (username, password)
+                     VALUES (:username, :password)'
+                );
+                $insert->execute([
+                    'username' => $username,
+                    'password' => $hashedPassword
+                ]);
 
-    if ($password !== $confirm) {
-        $errors[] = 'Passwords do not match.';
-    }
-
-    if (empty($errors)) {
-        $users[$username] = password_hash($password, PASSWORD_DEFAULT);
-
-        file_put_contents(
-            $usersFile,
-            json_encode($users, JSON_PRETTY_PRINT),
-            LOCK_EX
-        );
-
-        session_regenerate_id(true);
-        $_SESSION['username']  = $username;
-        $_SESSION['logged_in'] = true;
-
-        setFlash('success', 'Registered and logged in as ' . $username . '.');
-        header('Location: index.php');
-        exit;
+                header('Location: login.php');
+                exit;
+            }
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            $errors[] = 'Unable to register. Please try again.';
+        }
     }
 }
 ?>
@@ -59,18 +51,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
-    <title>Register</title>
+    <title>Register - LearnHub</title>
 </head>
 <body>
     <header class="site-header">
         <div class="brand">
-            <p><strong>Learning Resources</strong></p>
+            <h1>LearnHub</h1>
+            <p>Your place for learning resources</p>
         </div>
         <nav class="main-nav">
             <ul>
                 <li><a href="index.php">Home</a></li>
-                <li><a href="index.php">Resources</a></li>
-                <li><a href="add.php">Add resource</a></li>
                 <li><a href="login.php">Login</a></li>
                 <li><a href="register.php">Register</a></li>
             </ul>
@@ -84,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php if (!empty($errors)): ?>
                 <ul style="color: red;">
                     <?php foreach ($errors as $error): ?>
-                        <li><?= e($error) ?></li>
+                        <li><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
@@ -92,13 +83,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <form class="crud-form" method="POST" action="register.php">
                 <label for="username">Username:</label>
                 <input type="text" id="username" name="username"
-                       maxlength="50" value="<?= e($username) ?>" required>
+                       maxlength="50"
+                       value="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>"
+                       required>
 
-                <label for="password">Password (min 4 chars):</label>
+                <label for="password">Password:</label>
                 <input type="password" id="password" name="password" required>
-
-                <label for="confirm_password">Confirm Password:</label>
-                <input type="password" id="confirm_password" name="confirm_password" required>
 
                 <button type="submit">Register</button>
                 <a href="login.php">Already have an account? Login</a>
